@@ -1,0 +1,65 @@
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+// Universal Post Quantum Verification Interface
+interface IPQVerifier {
+    function verify(
+        bytes32 messageHash,
+        bytes calldata signature,
+        bytes calldata publicKey
+    ) external view returns (bool);
+}
+
+contract UniversalPQSecurity {
+
+    IPQVerifier public verifier;
+
+    mapping(address => uint256) public nonces;
+
+    event PQTransaction(
+        address indexed user,
+        bytes32 messageHash
+    );
+
+    constructor(address _verifier) {
+        verifier = IPQVerifier(_verifier);
+    }
+
+    function setVerifier(address _verifier) external {
+        require(msg.sender == address(this), "Unauthorized");
+        verifier = IPQVerifier(_verifier);
+    }
+
+    function executePQ(
+        bytes calldata publicKey,
+        bytes calldata signature,
+        bytes32 actionHash
+    ) external {
+
+        uint256 nonce = nonces[msg.sender];
+
+        bytes32 messageHash = keccak256(
+            abi.encode(
+                block.chainid,
+                address(this),
+                msg.sender,
+                nonce,
+                actionHash
+            )
+        );
+
+        require(
+            verifier.verify(
+                messageHash,
+                signature,
+                publicKey
+            ),
+            "Invalid PQ Signature"
+        );
+
+        nonces[msg.sender] = nonce + 1;
+
+        emit PQTransaction(msg.sender, messageHash);
+    }
+}
